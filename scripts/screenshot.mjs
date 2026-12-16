@@ -77,13 +77,27 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
   halo.addColorStop(0, "rgba(64,72,140,0.55)"); halo.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = halo; ctx.fillRect(0, 0, W, 620);
 
+  // ambient gilded dust, matching the page's slow drifting motes
+  const dustRng = new SeededRNG(20261216);
+  for (let i = 0; i < 96; i++) {
+    const x = dustRng.next() * W, y = dustRng.next() * H;
+    const r = 0.8 + dustRng.next() * 2.1;
+    const a = 0.10 + dustRng.next() * 0.34;
+    ctx.globalAlpha = a * 0.22; ctx.fillStyle = GOLD_SOFT;
+    ctx.beginPath(); ctx.arc(x, y, r * 3.1, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = a; ctx.fillStyle = "#ffe9b8";
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
   ctx.textAlign = "center";
   ctx.fillStyle = GOLD_SOFT;
   ctx.font = `15px ${SERIF}`;
   ctx.fillText("A   S P O T - T H E - D I F F E R E N C E   A T E L I E R", W / 2, 52);
 
-  const titleGrad = ctx.createLinearGradient(0, 66, 0, 132);
-  titleGrad.addColorStop(0, "#fdf6e3"); titleGrad.addColorStop(0.72, "#e8c476");
+  const titleGrad = ctx.createLinearGradient(W / 2 - 360, 66, W / 2 + 360, 132);
+  titleGrad.addColorStop(0, "#b9832f"); titleGrad.addColorStop(0.3, "#e8c476");
+  titleGrad.addColorStop(0.52, "#fff7d6"); titleGrad.addColorStop(0.74, "#e8c476");
   titleGrad.addColorStop(1, "#b9832f");
   ctx.fillStyle = titleGrad;
   ctx.font = `64px ${SERIF}`;
@@ -97,15 +111,18 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
   rule.addColorStop(1, "rgba(217,164,65,0)");
   ctx.fillStyle = rule; ctx.fillRect(W / 2 - 130, 182, 260, 1.5);
 
-  // level tabs
+  // level tabs, with the localStorage gallery-best line under each name
+  const sampleBests = [
+    { stars: 3, time: "1:14" }, { stars: 2, time: "2:08" }, { stars: 1, time: "3:41" },
+  ];
   let tx = W / 2 - 470;
   LEVELS.forEach((lv, i) => {
     const label = `${i + 1} · ${lv.name}`;
     ctx.font = `17px ${SERIF}`;
     const w = ctx.measureText(label).width + 44;
-    ctx.beginPath(); ctx.roundRect(tx, 206, w, 42, 21);
+    ctx.beginPath(); ctx.roundRect(tx, 198, w, 56, 20);
     if (i === level) {
-      const g = ctx.createLinearGradient(0, 206, 0, 248);
+      const g = ctx.createLinearGradient(0, 198, 0, 254);
       g.addColorStop(0, "#f0d18a"); g.addColorStop(1, GOLD);
       ctx.fillStyle = g; ctx.fill();
       ctx.fillStyle = "#191228";
@@ -114,7 +131,11 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
       ctx.strokeStyle = "#3a3f63"; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = DIM;
     }
-    ctx.fillText(label, tx + w / 2, 233);
+    ctx.fillText(label, tx + w / 2, 222);
+    const best = sampleBests[i];
+    ctx.font = `12px ${SERIF}`;
+    ctx.fillStyle = i === level ? "#5c4514" : DIM;
+    ctx.fillText(`Best ${"★".repeat(best.stars)}${"☆".repeat(3 - best.stars)} · ${best.time}`, tx + w / 2, 243);
     tx += w + 14;
   });
 
@@ -124,7 +145,7 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
   ];
   let hx = W / 2 - 430;
   stats.forEach(([label, value]) => {
-    ctx.beginPath(); ctx.roundRect(hx, 272, 150, 84, 14);
+    ctx.beginPath(); ctx.roundRect(hx, 268, 150, 98, 14);
     ctx.fillStyle = "rgba(23,26,46,0.9)"; ctx.fill();
     ctx.strokeStyle = "#3a3f63"; ctx.stroke();
     ctx.fillStyle = DIM; ctx.font = `12px ${SERIF}`;
@@ -133,19 +154,35 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
     ctx.fillText(value, hx + 75, 338);
     hx += 166;
   });
-  // found dots
+  // seven gilded progress gems: translucent slots, lit gems glow
   for (let i = 0; i < 7; i++) {
-    ctx.beginPath(); ctx.arc(W / 2 - 430 + 39 + i * 24, 372, 6, 0, Math.PI * 2);
-    if (i < found) { ctx.fillStyle = GOLD; ctx.fill(); }
-    ctx.strokeStyle = GOLD; ctx.lineWidth = 1.2; ctx.stroke();
+    const gx = W / 2 - 430 + 39 + i * 24, gy = 349;
+    ctx.save(); ctx.translate(gx, gy); ctx.rotate(Math.PI / 4);
+    if (i < found) {
+      const gg = ctx.createLinearGradient(-7, -7, 7, 7);
+      gg.addColorStop(0, "#fff7d6"); gg.addColorStop(0.45, "#f0d18a");
+      gg.addColorStop(0.78, GOLD); gg.addColorStop(1, "#9a6a1f");
+      ctx.shadowColor = "rgba(232,196,118,0.95)"; ctx.shadowBlur = 12;
+      ctx.fillStyle = gg; ctx.fillRect(-7, -7, 14, 14);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,247,214,0.75)";
+    } else {
+      ctx.globalAlpha = 0.34;
+      ctx.fillStyle = "rgba(217,164,65,0.16)"; ctx.fillRect(-6.5, -6.5, 13, 13);
+      ctx.strokeStyle = GOLD_SOFT;
+    }
+    ctx.lineWidth = 1.2; ctx.strokeRect(i < found ? -7 : -6.5, i < found ? -7 : -6.5,
+                                         i < found ? 14 : 13, i < found ? 14 : 13);
+    ctx.restore();
   }
+  ctx.globalAlpha = 1;
   // hint + restart buttons
   [[`✦ Hint · ${hints} left`, 170], [lens ? "◎ Magnifier · on" : "◎ Magnifier · M", 190], ["↺ Restart", 130]].forEach(([label, w]) => {
-    ctx.beginPath(); ctx.roundRect(hx, 272, w, 84, 14);
+    ctx.beginPath(); ctx.roundRect(hx, 268, w, 98, 14);
     ctx.fillStyle = "rgba(217,164,65,0.08)"; ctx.fill();
     ctx.strokeStyle = GOLD; ctx.stroke();
     ctx.fillStyle = GOLD_SOFT; ctx.font = `19px ${SERIF}`;
-    ctx.fillText(label, hx + w / 2, 322);
+    ctx.fillText(label, hx + w / 2, 324);
     hx += w + 16;
   });
 
@@ -235,12 +272,14 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
       ctx.shadowBlur = 0;
     });
     ctx.fillStyle = DIM; ctx.font = `20px ${SERIF}`;
-    ctx.fillText(`All seven differences found in ${time}`, W / 2, cy + 246);
-    ctx.fillText(`with ${misses} miss and 0 hints.`, W / 2, cy + 278);
-    ctx.fillText("A flawless eye — the gallery applauds you.", W / 2, cy + 310);
+    ctx.fillText(`All seven differences found in ${time}`, W / 2, cy + 238);
+    ctx.fillText(`with ${misses} miss and 0 hints.`, W / 2, cy + 266);
+    ctx.fillText("A flawless eye — the gallery applauds you.", W / 2, cy + 294);
+    ctx.fillStyle = GOLD_SOFT; ctx.font = `16px ${SERIF}`;
+    ctx.fillText("Gallery best · ★★★ · 1:14", W / 2, cy + 320);
 
     [["Play again", false], ["Next painting →", true]].forEach(([label, primary], i) => {
-      const bw = 210, bx = W / 2 + (i === 0 ? -bw - 10 : 10), by = cy + 322;
+      const bw = 210, bx = W / 2 + (i === 0 ? -bw - 10 : 10), by = cy + 336;
       ctx.beginPath(); ctx.roundRect(bx, by, bw, 56, 14);
       if (primary) {
         const g = ctx.createLinearGradient(0, by, 0, by + 56);

@@ -19,26 +19,45 @@
       linear-gradient(180deg,#101224 0%,#0b0d1d 100%);
     padding:26px 18px 34px;
   }
-  .wrap{max-width:1240px;margin:0 auto}
+  #ambientDust{
+    position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;
+  }
+  .wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto}
   header{text-align:center;margin-bottom:6px}
   .kicker{letter-spacing:.42em;font-size:11px;color:var(--gold-soft);text-transform:uppercase}
   h1{
     font-size:clamp(38px,6vw,64px);font-weight:400;letter-spacing:.14em;line-height:1.05;
-    background:linear-gradient(180deg,#fdf6e3,#e8c476 72%,#b9832f);
+    background:linear-gradient(100deg,#b9832f 0%,#e8c476 28%,#fff7d6 50%,#e8c476 72%,#b9832f 100%);
+    background-size:220% 100%;background-position:100% 50%;
     -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 14px rgba(217,164,65,.16));
+    animation:titleSheen 7s ease-in-out infinite;
+  }
+  @keyframes titleSheen{
+    0%,100%{background-position:100% 50%}
+    50%{background-position:0% 50%}
   }
   .sub{color:var(--ink-dim);font-style:italic;margin-top:6px;font-size:15px}
   .rule{width:210px;height:1px;margin:14px auto 0;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
   nav.levels{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:20px 0 14px}
   nav.levels button{
     font-family:inherit;cursor:pointer;color:var(--ink-dim);background:rgba(31,35,64,.72);
-    border:1px solid var(--line);border-radius:999px;padding:9px 18px;font-size:14px;letter-spacing:.06em;
-    transition:all .18s ease;
+    border:1px solid var(--line);border-radius:20px;padding:9px 18px 8px;font-size:14px;letter-spacing:.06em;
+    transition:all .18s ease;line-height:1.25;
   }
   nav.levels button:hover{color:var(--ink);border-color:var(--gold)}
   nav.levels button.active{color:#191228;background:linear-gradient(180deg,#f0d18a,#d9a441);border-color:#f0d18a;font-weight:700}
   nav.levels button .done{color:var(--good);margin-left:6px}
   nav.levels button.active .done{color:#2e5b34}
+  nav.levels button .best{
+    display:block;margin-top:2px;font-size:11px;font-weight:400;letter-spacing:.08em;
+    color:var(--ink-dim);font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  nav.levels button .best .lit{color:var(--gold-soft);text-shadow:0 0 8px rgba(217,164,65,.65)}
+  nav.levels button .best .dim{color:#565d87}
+  nav.levels button.active .best{color:#5c4514}
+  nav.levels button.active .best .lit{color:#6d4c08;text-shadow:none}
+  nav.levels button.active .best .dim{color:rgba(92,69,20,.42)}
   .hud{display:flex;gap:12px;justify-content:center;align-items:stretch;flex-wrap:wrap;margin-bottom:16px}
   .stat{
     min-width:128px;text-align:center;background:rgba(23,26,46,.82);border:1px solid var(--line);
@@ -50,6 +69,19 @@
   .dots{display:flex;gap:6px;justify-content:center;margin-top:7px}
   .dots i{width:11px;height:11px;border-radius:50%;border:1px solid var(--gold);display:block}
   .dots i.on{background:var(--gold);box-shadow:0 0 9px rgba(217,164,65,.8)}
+  .dots.gems{gap:7px;margin-top:9px;padding:0 2px}
+  .dots.gems i{
+    width:12px;height:12px;border-radius:3px;transform:rotate(45deg) scale(.92);
+    border-color:rgba(232,196,118,.72);opacity:.34;
+    background:linear-gradient(135deg,rgba(255,247,214,.5),rgba(217,164,65,.08) 58%,rgba(90,63,18,.28));
+    box-shadow:inset 0 0 0 1px rgba(255,247,214,.08);
+    transition:opacity .35s ease,transform .35s ease,box-shadow .35s ease,background .35s ease;
+  }
+  .dots.gems i.on{
+    opacity:1;transform:rotate(45deg) scale(1.08);
+    background:linear-gradient(135deg,#fff7d6 0%,#f0d18a 38%,#d9a441 72%,#9a6a1f 100%);
+    box-shadow:0 0 11px rgba(232,196,118,.95),0 0 22px rgba(217,164,65,.42),inset 0 0 0 1px rgba(255,255,255,.35);
+  }
   button.action{
     font-family:inherit;cursor:pointer;border-radius:14px;padding:0 22px;font-size:15px;letter-spacing:.05em;
     border:1px solid var(--gold);color:var(--gold-soft);background:rgba(217,164,65,.08);transition:all .18s ease;
@@ -94,9 +126,15 @@
   .card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
   .card button.action{padding:12px 22px}
   .card button.primary{background:linear-gradient(180deg,#f0d18a,#d9a441);color:#191228;font-weight:700}
+  .best-note{color:var(--gold-soft);font-size:14px;letter-spacing:.06em}
+  @media (prefers-reduced-motion:reduce){
+    h1{animation:none}
+    .dots.gems i{transition:none}
+  }
 </style>
 </head>
 <body>
+<canvas id="ambientDust" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
     <div class="kicker">A Spot-the-Difference Atelier</div>
@@ -109,7 +147,7 @@
 
   <section class="hud" aria-label="Game status">
     <div class="stat"><div class="label">Found</div><div class="value"><span id="foundCount">0</span><small> / 7</small></div>
-      <div class="dots" id="foundDots"></div></div>
+      <div class="dots gems" id="foundDots" aria-label="Seven gilded progress gems"></div></div>
     <div class="stat"><div class="label">Time</div><div class="value" id="timer">0:00</div>
       <div class="dots" aria-hidden="true"><i class="on"></i></div></div>
     <div class="stat"><div class="label">Misses</div><div class="value" id="missCount">0</div>
@@ -788,14 +826,50 @@ const sceneCtx = [$('sceneL').getContext('2d'), $('sceneR').getContext('2d')];
 const overCtx  = [$('overL').getContext('2d'),  $('overR').getContext('2d')];
 const frames   = [$('frameL'), $('frameR')];
 
+/* ---------- gallery bests: localStorage star/time archive ---------- */
+const BEST_SAVE_KEY = 'spot-the-seven.best.v1';
+function loadBestRecords(){
+  const records = {};
+  try{
+    const raw = window.localStorage.getItem(BEST_SAVE_KEY);
+    if (!raw) return records;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return records;
+    LEVELS.forEach((_, i) => {
+      const rec = parsed[i] || parsed[String(i)];
+      if (!rec || typeof rec !== 'object') return;
+      const stars = Math.max(0, Math.min(3, Math.floor(Number(rec.stars) || 0)));
+      const bestMs = Number(rec.bestMs);
+      if (stars > 0 && Number.isFinite(bestMs) && bestMs > 0)
+        records[i] = {stars, bestMs: Math.round(bestMs)};
+    });
+  }catch(e){ /* storage may be unavailable in some offline contexts */ }
+  return records;
+}
+function saveBestRecords(records){
+  try{ window.localStorage.setItem(BEST_SAVE_KEY, JSON.stringify(records)); }
+  catch(e){ /* the hunt still completes if storage is blocked/full */ }
+}
+function bestStarsHtml(stars){
+  return [1, 2, 3].map(i =>
+    '<span class="' + (i <= stars ? 'lit' : 'dim') + '">★</span>').join('');
+}
+function bestLabel(i){
+  const rec = state.best[i];
+  return rec ? 'Best ' + bestStarsHtml(rec.stars) + ' · ' + fmt(rec.bestMs)
+             : 'Best — · no record yet';
+}
+
 const state = {
   level: 0, found: new Set(), misses: 0, hints: 3, hintsUsed: 0,
   seed: 0, activeDiffs: [],
   startedAt: 0, penaltyMs: 0, finishedMs: null, timerId: null,
   completed: new Set(), particles: [], missMarks: [], hintMark: null,
+  best: loadBestRecords(), recordBest: true,
   reticle: {x: 400, y: 300, visible: false},
   magnifier: {on: false, x: 400, y: 300, side: 0}
 };
+Object.keys(state.best).forEach(i => state.completed.add(Number(i)));
 
 /* ---------- sound: tiny WebAudio synth, no audio files ---------- */
 let audioCtx = null;
@@ -837,16 +911,17 @@ function syncHud(){
   $('missCount').textContent = state.misses;
   $('hintCount').textContent = state.hints;
   $('hintBtn').disabled = state.hints <= 0 || state.finishedMs !== null;
-  const dots = $('foundDots');
-  dots.innerHTML = '';
-  for (let i = 0; i < 7; i++){
-    const d = document.createElement('i');
-    if (i < state.found.size) d.className = 'on';
-    dots.appendChild(d);
-  }
+  const gems = $('foundDots');
+  while (gems.children.length < 7) gems.appendChild(document.createElement('i'));
+  [...gems.children].forEach((gem, i) =>
+    gem.classList.toggle('on', i < state.found.size));
   document.querySelectorAll('#levelNav button').forEach((b, i) => {
     b.classList.toggle('active', i === state.level);
     b.querySelector('.done').textContent = state.completed.has(i) ? '✓' : '';
+    b.querySelector('.best').innerHTML = bestLabel(i);
+    const rec = state.best[i];
+    b.setAttribute('aria-label', (i + 1) + ' · ' + LEVELS[i].name +
+      (rec ? ', best ' + rec.stars + ' stars in ' + fmt(rec.bestMs) : ', no best record yet'));
   });
 }
 
@@ -855,7 +930,8 @@ function buildNav(){
   const nav = $('levelNav');
   LEVELS.forEach((lv, i) => {
     const b = document.createElement('button');
-    b.innerHTML = (i + 1) + ' · ' + lv.name + '<span class="done"></span>';
+    b.innerHTML = '<span class="level-name">' + (i + 1) + ' · ' + lv.name +
+      '<span class="done"></span></span><span class="best"></span>';
     b.addEventListener('click', () => startLevel(i));
     nav.appendChild(b);
   });
@@ -889,12 +965,26 @@ function starsFor(ms){
   const score = ms / 1000 + state.misses * 8 + state.hintsUsed * 15;
   return score <= 95 ? 3 : score <= 175 ? 2 : 1;
 }
+function updateBestRecord(stars, ms){
+  const prev = state.best[state.level];
+  const next = {
+    stars: Math.max(prev ? prev.stars : 0, stars),
+    bestMs: prev ? Math.min(prev.bestMs, ms) : ms
+  };
+  const improved = !prev || next.stars > prev.stars || next.bestMs < prev.bestMs;
+  if (state.recordBest){
+    state.best[state.level] = next;
+    if (improved) saveBestRecords(state.best);
+  }
+  return {record: state.recordBest ? next : (prev || next), improved: state.recordBest && improved};
+}
 function finishLevel(){
   state.finishedMs = elapsedMs();
   clearInterval(state.timerId);
   $('timer').textContent = fmt(state.finishedMs);
   state.completed.add(state.level);
   const stars = starsFor(state.finishedMs);
+  const best = updateBestRecord(stars, state.finishedMs);
   $('stars').innerHTML = [1, 2, 3].map(i =>
     '<span class="' + (i <= stars ? 'lit' : '') + '">★</span>').join('');
   $('winText').innerHTML =
@@ -903,7 +993,9 @@ function finishLevel(){
     state.hintsUsed + (state.hintsUsed === 1 ? ' hint' : ' hints') + '.<br>' +
     (stars === 3 ? 'A flawless eye — the gallery applauds you.' :
      stars === 2 ? 'A keen eye. Three stars await a swifter hunt.' :
-                   'Every masterpiece rewards a second look.');
+                   'Every masterpiece rewards a second look.') +
+    '<br><span class="best-note">' + (best.improved ? 'New gallery best · ' : 'Gallery best · ') +
+    bestStarsHtml(best.record.stars) + ' · ' + fmt(best.record.bestMs) + '</span>';
   $('nextBtn').textContent = state.level < LEVELS.length - 1 ? 'Next painting →' : 'Back to the first ↺';
   setTimeout(() => $('veil').classList.add('show'), 650);
   sfx('win');
@@ -963,6 +1055,63 @@ function useHint(){
   say('A golden ring shimmers where one difference hides…');
   syncHud();
 }
+
+/* ---------- ambient gallery dust (decorative; never intercepts clicks) ---------- */
+const ambientCanvas = $('ambientDust');
+const ambientCtx = ambientCanvas.getContext('2d');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let ambientW = 0, ambientH = 0, ambientDust = [], ambientLast = 0, ambientDrawn = false;
+function seedAmbientDust(){
+  const count = Math.max(42, Math.min(92, Math.round(ambientW * ambientH / 19000)));
+  ambientDust = Array.from({length: count}, () => ({
+    x: Math.random() * ambientW,
+    y: Math.random() * ambientH,
+    r: 0.7 + Math.random() * 1.9,
+    phase: Math.random() * Math.PI * 2,
+    rise: 3.5 + Math.random() * 7.5,
+    sway: 4 + Math.random() * 9,
+    alpha: 0.16 + Math.random() * 0.42
+  }));
+}
+function resizeAmbientDust(){
+  const oldW = ambientW, oldH = ambientH;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  ambientW = window.innerWidth; ambientH = window.innerHeight;
+  ambientCanvas.width = Math.round(ambientW * dpr);
+  ambientCanvas.height = Math.round(ambientH * dpr);
+  ambientCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!ambientDust.length) seedAmbientDust();
+  else if (oldW && oldH) ambientDust.forEach(p => {
+    p.x *= ambientW / oldW; p.y *= ambientH / oldH;
+  });
+  ambientDrawn = false;
+}
+function drawAmbientDust(now){
+  if (reduceMotion.matches && ambientDrawn) return;
+  const dt = ambientLast ? Math.min(0.05, (now - ambientLast) / 1000) : 0;
+  ambientLast = now;
+  ambientCtx.clearRect(0, 0, ambientW, ambientH);
+  ambientDust.forEach(p => {
+    if (!reduceMotion.matches){
+      p.y -= p.rise * dt;
+      p.x += Math.sin(now / 2600 + p.phase) * p.sway * dt;
+      if (p.y < -8){ p.y = ambientH + 8; p.x = Math.random() * ambientW; }
+      if (p.x < -8) p.x = ambientW + 8;
+      if (p.x > ambientW + 8) p.x = -8;
+    }
+    const twinkle = 0.68 + 0.32 * Math.sin(now / 1150 + p.phase);
+    ambientCtx.globalAlpha = p.alpha * twinkle * 0.22;
+    ambientCtx.fillStyle = '#e8c476';
+    ambientCtx.beginPath(); ambientCtx.arc(p.x, p.y, p.r * 3.1, 0, Math.PI * 2); ambientCtx.fill();
+    ambientCtx.globalAlpha = p.alpha * twinkle;
+    ambientCtx.fillStyle = '#ffe9b8';
+    ambientCtx.beginPath(); ambientCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ambientCtx.fill();
+  });
+  ambientCtx.globalAlpha = 1;
+  ambientDrawn = true;
+}
+resizeAmbientDust();
+window.addEventListener('resize', resizeAmbientDust);
 
 /* ---------- overlay rendering: rings, particles, reticle ---------- */
 function drawOverlay(ctx, side, now){
@@ -1088,6 +1237,7 @@ const MagnifierLens = {
   }
 };
 function animate(now){
+  drawAmbientDust(now);
   state.particles = state.particles.filter(p => p.life > 0);
   state.particles.forEach(p => {
     p.x += p.vx; p.y += p.vy; p.vy += 0.055; p.life -= p.decay;
@@ -1192,6 +1342,7 @@ if (demoFound) syncHud();
 if (params.get('win') === '1'){
   for (let i = 0; i < 7; i++) state.found.add(i);
   state.startedAt = Date.now() - 74000;
+  state.recordBest = false; /* screenshot/demo state must not write a save */
   finishLevel();
   $('veil').classList.add('show');
 }

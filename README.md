@@ -39,14 +39,16 @@ visits hide the same set.
   or long-press a painting to raise a gilded 1.8× loupe that follows your
   cursor (or the keyboard reticle) and repaints the paintwork beneath it.
 - **A miss costs five seconds** and shakes the frame — guessing is expensive.
-- The clock, your misses and a row of seven dots keep score. Finish fast and
-  clean to earn **three stars**.
+- The clock, your misses and **seven gilded progress gems** keep score: each
+  find lights another gem. Finish fast and clean to earn **three stars**.
 - **Three hints** per painting: a shimmering golden ring betrays one hiding
   place (but hints dim your star rating).
 - **Keyboard play**: arrow keys move the golden reticle (hold `Shift` to stride),
   `Enter` judges, `H` spends a hint, `M` raises/lowers the magnifier.
-- Level tabs track your completed paintings with a ✓. The board is responsive —
-  on narrow screens the twins stack vertically.
+- Level tabs track completed paintings with a ✓ and show each painting's
+  **gallery best** — highest stars and fastest finish, kept in `localStorage`
+  and updated whenever you complete a hunt. The board is responsive — on
+  narrow screens the twins stack vertically, under slowly drifting golden dust.
 
 ![Level 2 — The Forest Café](screenshots/02-forest-cafe.jpg)
 ![Level 3 — the magnifier at work](screenshots/03-alpine-lake.jpg)
