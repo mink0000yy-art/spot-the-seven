@@ -7,7 +7,7 @@
 //   node scripts/screenshot.mjs
 //
 // In a browser you can equally capture the built-in demo states:
-//   ?level=1&found=3   ?level=2   ?level=3&found=2   ?level=1&win=1
+//   ?level=1&found=3   ?level=2   ?level=3&found=2&uv=1&uvindex=2   ?level=1&win=1
 
 import { createCanvas } from "@napi-rs/canvas";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -64,7 +64,7 @@ function ring(ctx, d, scale, ox, oy) {
   ctx.restore();
 }
 
-function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win = false, seed = 12345, lens = false, lensIndex = 0 }) {
+function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win = false, seed = 12345, lens = false, lensIndex = 0, uv = false, uvIndex = 0 }) {
   const diffs = activeDiffs(level, seed);
   const W = 1400, H = 1140;
   const canvas = createCanvas(W, H);
@@ -143,20 +143,20 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
   const stats = [
     ["FOUND", `${found} / 7`], ["TIME", time], ["MISSES", String(misses)],
   ];
-  let hx = W / 2 - 430;
+  let hx = W / 2 - 527;
   stats.forEach(([label, value]) => {
-    ctx.beginPath(); ctx.roundRect(hx, 268, 150, 98, 14);
+    ctx.beginPath(); ctx.roundRect(hx, 268, 138, 98, 14);
     ctx.fillStyle = "rgba(23,26,46,0.9)"; ctx.fill();
     ctx.strokeStyle = "#3a3f63"; ctx.stroke();
     ctx.fillStyle = DIM; ctx.font = `12px ${SERIF}`;
-    ctx.fillText(label.split("").join(" "), hx + 75, 298);
+    ctx.fillText(label.split("").join(" "), hx + 69, 298);
     ctx.fillStyle = INK; ctx.font = `32px ${SERIF}`;
-    ctx.fillText(value, hx + 75, 338);
-    hx += 166;
+    ctx.fillText(value, hx + 69, 338);
+    hx += 150;
   });
   // seven gilded progress gems: translucent slots, lit gems glow
   for (let i = 0; i < 7; i++) {
-    const gx = W / 2 - 430 + 24 + i * 17, gy = 352;
+    const gx = W / 2 - 527 + 22 + i * 16, gy = 352;
     ctx.save(); ctx.translate(gx, gy); ctx.rotate(Math.PI / 4);
     if (i < found) {
       const gg = ctx.createLinearGradient(-7, -7, 7, 7);
@@ -177,13 +177,14 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
   }
   ctx.globalAlpha = 1;
   // hint + restart buttons
-  [[`✦ Hint · ${hints} left`, 170], [lens ? "◎ Magnifier · on" : "◎ Magnifier · M", 190], ["↺ Restart", 130]].forEach(([label, w]) => {
+  [[`✦ Hint · ${hints} left`, 158], [lens ? "◎ Magnifier · on" : "◎ Magnifier · M", 178],
+   [uv ? "◉ UV Inspect · on" : "◉ UV Inspect · U", 172], ["↺ Restart", 122]].forEach(([label, w]) => {
     ctx.beginPath(); ctx.roundRect(hx, 268, w, 98, 14);
     ctx.fillStyle = "rgba(217,164,65,0.08)"; ctx.fill();
     ctx.strokeStyle = GOLD; ctx.stroke();
-    ctx.fillStyle = GOLD_SOFT; ctx.font = `19px ${SERIF}`;
+    ctx.fillStyle = GOLD_SOFT; ctx.font = `17px ${SERIF}`;
     ctx.fillText(label, hx + w / 2, 324);
-    hx += w + 16;
+    hx += w + 12;
   });
 
   // the twin paintings
@@ -210,6 +211,62 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
     ctx.fillText(side === 0 ? "O R I G I N A L" : "T H E   T W I N", px + pw - 16, py + ph + 34);
     ctx.textAlign = "center";
   });
+
+  if (uv) {
+    // UV Inspection Mode: deep-blue veil over both paintings, a radial
+    // pool of light at the same spot on each twin, found rings relit on
+    // top, and the cold–hot reticle glowing gold at the focus.
+    const d = diffs[uvIndex], scale = (pw - 24) / 800;
+    [0, 1].forEach((side) => {
+      const px = (side === 0 ? 36 : W - 36 - pw) + 12, py2 = py + 12;
+      const cx = px + d.x * scale, cy = py2 + d.y * scale, R = 175 * scale;
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(px, py2, pw - 24, ph - 24, 11); ctx.clip();
+      // veil on its own canvas so destination-out cuts only the veil,
+      // mirroring the game's separate overlay canvas
+      const veil = createCanvas(pw - 24, ph - 24);
+      const vctx = veil.getContext("2d");
+      vctx.fillStyle = "rgba(10,12,44,0.80)";
+      vctx.fillRect(0, 0, pw - 24, ph - 24);
+      vctx.globalCompositeOperation = "destination-out";
+      const pool = vctx.createRadialGradient(cx - px, cy - py2, 0, cx - px, cy - py2, R);
+      pool.addColorStop(0, "rgba(0,0,0,1)");
+      pool.addColorStop(0.55, "rgba(0,0,0,0.92)");
+      pool.addColorStop(0.85, "rgba(0,0,0,0.35)");
+      pool.addColorStop(1, "rgba(0,0,0,0)");
+      vctx.fillStyle = pool;
+      vctx.beginPath(); vctx.arc(cx - px, cy - py2, R, 0, Math.PI * 2); vctx.fill();
+      ctx.drawImage(veil, px, py2);
+      const tint = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+      tint.addColorStop(0, "rgba(150,120,255,0.10)");
+      tint.addColorStop(0.7, "rgba(120,90,255,0.05)");
+      tint.addColorStop(1, "rgba(120,90,255,0)");
+      ctx.fillStyle = tint;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+      // found differences stay lit above the veil
+      for (let i = 0; i < found; i++) ring(ctx, diffs[i], scale, px, py2);
+      ctx.shadowBlur = 20; ctx.shadowColor = "rgba(232,196,118,0.85)";
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.86, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(232,196,118,0.9)"; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.86 + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(168,140,255,0.45)"; ctx.lineWidth = 1.4; ctx.stroke();
+      // proximity reticle at full heat on the twin side
+      if (side === 1) {
+        ctx.shadowBlur = 18; ctx.shadowColor = "rgba(232,196,118,0.95)";
+        ctx.strokeStyle = "rgba(232,196,118,1)"; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.arc(cx, cy, 27, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0; ctx.lineCap = "round";
+        [[0,-42,0,-15],[0,15,0,42],[-42,0,-15,0],[15,0,42,0]].forEach(([a,b,c,e]) => {
+          ctx.beginPath(); ctx.moveTo(cx + a, cy + b); ctx.lineTo(cx + c, cy + e);
+          ctx.lineWidth = 3; ctx.stroke();
+        });
+        ctx.fillStyle = "#ffe9b8";
+        ctx.beginPath(); ctx.arc(cx, cy, 3.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
 
   if (lens) {
     // MagnifierLens focused on the first active difference, twin side
@@ -248,6 +305,7 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
   ctx.fillText(
     found === 0
       ? "Click either painting where they disagree. A miss adds five seconds."
+      : uv ? "The UV lamp is lit — sweep the pool of light across both twins. Press U to douse it."
       : lens ? "The gallery loupe is raised — glide it over the paintwork. Press M to lower it." : `✦ ${diffs[found - 1].label}. ${7 - found} still hiding…`,
     W / 2, py + ph + 102);
 
@@ -300,7 +358,7 @@ mkdirSync(join(repo, "screenshots"), { recursive: true });
 const shots = [
   ["01-harbor-in-progress.jpg", { level: 0, found: 3, time: "0:47", misses: 1, seed: 12345 }],
   ["02-forest-cafe.jpg",        { level: 1, found: 0, time: "0:03", misses: 0, seed: 777 }],
-  ["03-alpine-lake.jpg",        { level: 2, found: 2, time: "1:12", misses: 2, seed: 12345, lens: true, lensIndex: 2 }],
+  ["03-alpine-lake.jpg",        { level: 2, found: 2, time: "1:12", misses: 2, seed: 12345, uv: true, uvIndex: 2 }],
   ["04-victory.jpg",            { level: 0, found: 7, time: "1:14", misses: 1, win: true, seed: 12345 }],
 ];
 for (const [name, opts] of shots) {

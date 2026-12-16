@@ -154,6 +154,7 @@
       <div class="dots" aria-hidden="true"><i></i></div></div>
     <button class="action" id="hintBtn">✦ Hint · <span id="hintCount">3</span> left</button>
     <button class="action" id="lensBtn">◎ Magnifier · M</button>
+    <button class="action" id="uvBtn" aria-pressed="false">◉ UV Inspect · U</button>
     <button class="action" id="restartBtn">↺ Restart</button>
   </section>
 
@@ -170,7 +171,8 @@
 
   <p class="message" id="message">Click either painting where they disagree. A miss adds five seconds.</p>
   <footer>
-    Keyboard: <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move the golden reticle · <kbd>Enter</kbd> to judge · <kbd>H</kbd> for a hint · <kbd>M</kbd> gallery magnifier (or right-click / long-press a painting)<br>
+    Keyboard: <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move the golden reticle · <kbd>Enter</kbd> to judge · <kbd>H</kbd> for a hint · <kbd>M</kbd> gallery magnifier (or right-click / long-press a painting) · <kbd>U</kbd> UV inspection light<br>
+    The reticle warms to gold as it nears a hidden difference — follow the heat.<br>
     Every scene is painted in code — no images, no network, works fully offline.
   </footer>
 </div>
@@ -867,6 +869,8 @@ const state = {
   completed: new Set(), particles: [], missMarks: [], hintMark: null,
   best: loadBestRecords(), recordBest: true,
   reticle: {x: 400, y: 300, visible: false},
+  pointer: {x: 400, y: 300, side: 0, visible: false},
+  uv: {on: false, x: 400, y: 300, side: 0},
   magnifier: {on: false, x: 400, y: 300, side: 0}
 };
 Object.keys(state.best).forEach(i => state.completed.add(Number(i)));
@@ -1113,9 +1117,77 @@ function drawAmbientDust(now){
 resizeAmbientDust();
 window.addEventListener('resize', resizeAmbientDust);
 
-/* ---------- overlay rendering: rings, particles, reticle ---------- */
+/* ---------- overlay rendering: UV veil, rings, particles, reticle ---------- */
+/* UV Inspection Mode: a deep-blue conservation veil dims both paintings;
+   a radial pool of light follows the cursor / keyboard reticle at the
+   same spot on each twin, so the pair can be compared under the lamp.
+   Found differences are drawn after the veil and stay lit. */
+function drawUvVeil(ctx){
+  if (!state.uv.on) return;
+  const {x, y} = state.uv, R = 175;
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,12,44,0.80)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'destination-out';
+  const pool = ctx.createRadialGradient(x, y, 0, x, y, R);
+  pool.addColorStop(0, 'rgba(0,0,0,1)');
+  pool.addColorStop(0.55, 'rgba(0,0,0,0.92)');
+  pool.addColorStop(0.85, 'rgba(0,0,0,0.35)');
+  pool.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = pool;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  /* violet lamp tint inside the pool + gilded rim */
+  ctx.save();
+  const tint = ctx.createRadialGradient(x, y, 0, x, y, R);
+  tint.addColorStop(0, 'rgba(150,120,255,0.10)');
+  tint.addColorStop(0.7, 'rgba(120,90,255,0.05)');
+  tint.addColorStop(1, 'rgba(120,90,255,0)');
+  ctx.fillStyle = tint;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 22; ctx.shadowColor = 'rgba(232,196,118,0.85)';
+  ctx.beginPath(); ctx.arc(x, y, R * 0.86, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(232,196,118,0.9)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.beginPath(); ctx.arc(x, y, R * 0.86 + 7, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(168,140,255,0.45)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.restore();
+}
+/* Cold–hot proximity: 0 far away, 1 on top of the nearest unfound
+   difference. Pure feedback — judging still uses the exact hotspots. */
+function proximityHeat(x, y){
+  let nearest = Infinity;
+  state.activeDiffs.forEach((d, i) => {
+    if (state.found.has(i)) return;
+    nearest = Math.min(nearest, Math.hypot(x - d.x, y - d.y));
+  });
+  if (!Number.isFinite(nearest)) return 0;
+  return Math.max(0, Math.min(1, 1 - nearest / 430));
+}
+function drawProximityReticle(ctx, x, y, now, keyboard){
+  const heat = proximityHeat(x, y);
+  /* breathing quickens and the ring swells as the heat rises */
+  const period = 950 - 620 * heat;
+  const pulse = 0.5 + 0.5 * Math.sin(now / period * Math.PI * 2);
+  const radius = (keyboard ? 21 : 17) + heat * 9 + pulse * (1.5 + heat * 3.5);
+  const alpha = 0.38 + heat * 0.62;
+  ctx.save();
+  ctx.shadowBlur = heat * 20; ctx.shadowColor = 'rgba(232,196,118,0.95)';
+  ctx.strokeStyle = 'rgba(232,196,118,' + alpha.toFixed(3) + ')';
+  ctx.lineWidth = 1.7 + heat * 1.9;
+  ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+  ctx.shadowBlur = 0;
+  const tick = radius + 7 + heat * 5, gap = radius * 0.55;
+  [[0,-tick,0,-gap],[0,gap,0,tick],[-tick,0,-gap,0],[gap,0,tick,0]].forEach(([a,b,c,d]) =>
+    line(ctx, x + a, y + b, x + c, y + d,
+         'rgba(232,196,118,' + alpha.toFixed(3) + ')', 1.7 + heat * 1.4));
+  circle(ctx, x, y, 2.2 + heat * 1.6,
+         'rgba(255,233,184,' + (0.55 + heat * 0.45).toFixed(3) + ')');
+  ctx.restore();
+}
 function drawOverlay(ctx, side, now){
   ctx.clearRect(0, 0, W, H);
+  drawUvVeil(ctx);
   const diffs = state.activeDiffs;
   state.found.forEach(i => {
     const d = diffs[i];
@@ -1172,14 +1244,10 @@ function drawOverlay(ctx, side, now){
     }
   });
   ctx.globalAlpha = 1;
-  if (state.reticle.visible){
-    const {x, y} = state.reticle;
-    ctx.strokeStyle = 'rgba(232,196,118,0.98)'; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.arc(x, y, 21, 0, Math.PI * 2); ctx.stroke();
-    [[0,-32,0,-13],[0,13,0,32],[-32,0,-13,0],[13,0,32,0]].forEach(([a,b,c,d]) =>
-      line(ctx, x + a, y + b, x + c, y + d, 'rgba(232,196,118,0.98)', 2.6));
-    circle(ctx, x, y, 2.6, '#e8c476');
-  }
+  if (state.pointer.visible && state.pointer.side === side && !state.magnifier.on)
+    drawProximityReticle(ctx, state.pointer.x, state.pointer.y, now, false);
+  if (state.reticle.visible)
+    drawProximityReticle(ctx, state.reticle.x, state.reticle.y, now, true);
 }
 /* ---------- MagnifierLens: the gallery loupe ----------
    Toggle with M, the HUD button, right-click or a long press.
@@ -1236,6 +1304,17 @@ const MagnifierLens = {
     ctx.restore();
   }
 };
+const UvInspection = {
+  toggle(x, y, side){
+    const uv = state.uv;
+    uv.on = !uv.on;
+    if (x !== undefined){ uv.x = x; uv.y = y; uv.side = side || 0; }
+    $('uvBtn').textContent = uv.on ? '◉ UV Inspect · on' : '◉ UV Inspect · U';
+    $('uvBtn').setAttribute('aria-pressed', String(uv.on));
+    say(uv.on ? 'The UV lamp is lit — sweep the pool of light across both twins. Press U to douse it.'
+              : 'The UV lamp is doused; the gallery lights return.');
+  }
+};
 function animate(now){
   drawAmbientDust(now);
   state.particles = state.particles.filter(p => p.life > 0);
@@ -1261,6 +1340,8 @@ function toScene(canvas, ev){
   let pressTimer = null, longPressed = false;
   canvas.addEventListener('pointermove', ev => {
     const p = toScene(canvas, ev);
+    state.pointer = {x: p.x, y: p.y, side, visible: true};
+    if (state.uv.on){ state.uv.x = p.x; state.uv.y = p.y; state.uv.side = side; }
     if (state.magnifier.on){
       state.magnifier.x = p.x; state.magnifier.y = p.y; state.magnifier.side = side;
     }
@@ -1287,10 +1368,17 @@ function toScene(canvas, ev){
     state.reticle = {x: p.x, y: p.y, visible: false};
     judge(p.x, p.y, side);
   });
-  canvas.addEventListener('pointerleave', () => clearTimeout(pressTimer));
+  canvas.addEventListener('pointerleave', () => {
+    clearTimeout(pressTimer);
+    if (state.pointer.side === side) state.pointer.visible = false;
+  });
 });
 $('lensBtn').addEventListener('click', () =>
   MagnifierLens.toggle(state.reticle.x, state.reticle.y, 0));
+$('uvBtn').addEventListener('click', () =>
+  UvInspection.toggle(state.pointer.visible ? state.pointer.x : state.reticle.x,
+                      state.pointer.visible ? state.pointer.y : state.reticle.y,
+                      state.pointer.side));
 $('hintBtn').addEventListener('click', useHint);
 $('restartBtn').addEventListener('click', () => startLevel(state.level));
 $('againBtn').addEventListener('click', () => startLevel(state.level));
@@ -1316,6 +1404,13 @@ document.addEventListener('keydown', ev => {
     useHint();
   } else if (k === 'm' || k === 'M'){
     MagnifierLens.toggle(state.reticle.x, state.reticle.y, 0);
+  } else if (k === 'u' || k === 'U'){
+    UvInspection.toggle(state.reticle.x, state.reticle.y, 0);
+  }
+  if (state.uv.on && k.startsWith('Arrow')){
+    state.uv.x = state.reticle.x;
+    state.uv.y = state.reticle.y;
+    state.uv.side = 0;
   }
   if (state.magnifier.on && k.startsWith('Arrow')){
     state.magnifier.x = state.reticle.x;
@@ -1335,6 +1430,14 @@ if (params.get('lens') === '1'){
   MagnifierLens.toggle(
     parseInt(params.get('lensx'), 10) || d.x,
     parseInt(params.get('lensy'), 10) || d.y, 1);
+}
+if (params.get('uv') === '1'){
+  const d = state.activeDiffs[Math.min(state.activeDiffs.length - 1,
+    Math.max(0, parseInt(params.get('uvindex'), 10) || 0))];
+  UvInspection.toggle(
+    parseInt(params.get('uvx'), 10) || d.x,
+    parseInt(params.get('uvy'), 10) || d.y, 1);
+  state.pointer = {x: state.uv.x, y: state.uv.y, side: 1, visible: true};
 }
 const demoFound = Math.min(7, Math.max(0, parseInt(params.get('found'), 10) || 0));
 for (let i = 0; i < demoFound; i++) state.found.add(i);
