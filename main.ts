@@ -1,4 +1,7 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
+// Spot the Seven: a gallery-style spot-the-difference game with three hand-drawn Canvas scenes,
+// a seeded pool of twelve possible differences per level (seven in play each run), a gold
+// magnifier, a UV inspection lamp and a proximity reticle that warms near a hidden difference.
+// This entrypoint (Node 22, standard library only) hands the game in: the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
@@ -43,6 +46,7 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  console.log('Spot the Seven: dossier written, three scenes ready for inspection.');
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
