@@ -156,23 +156,23 @@ function compose({ level, found = 0, time = "0:47", misses = 1, hints = 3, win =
   });
   // seven gilded progress gems: translucent slots, lit gems glow
   for (let i = 0; i < 7; i++) {
-    const gx = W / 2 - 430 + 39 + i * 24, gy = 349;
+    const gx = W / 2 - 430 + 24 + i * 17, gy = 352;
     ctx.save(); ctx.translate(gx, gy); ctx.rotate(Math.PI / 4);
     if (i < found) {
       const gg = ctx.createLinearGradient(-7, -7, 7, 7);
       gg.addColorStop(0, "#fff7d6"); gg.addColorStop(0.45, "#f0d18a");
       gg.addColorStop(0.78, GOLD); gg.addColorStop(1, "#9a6a1f");
-      ctx.shadowColor = "rgba(232,196,118,0.95)"; ctx.shadowBlur = 12;
-      ctx.fillStyle = gg; ctx.fillRect(-7, -7, 14, 14);
+      ctx.shadowColor = "rgba(232,196,118,0.95)"; ctx.shadowBlur = 10;
+      ctx.fillStyle = gg; ctx.fillRect(-5.5, -5.5, 11, 11);
       ctx.shadowBlur = 0;
       ctx.strokeStyle = "rgba(255,247,214,0.75)";
     } else {
       ctx.globalAlpha = 0.34;
-      ctx.fillStyle = "rgba(217,164,65,0.16)"; ctx.fillRect(-6.5, -6.5, 13, 13);
+      ctx.fillStyle = "rgba(217,164,65,0.16)"; ctx.fillRect(-5, -5, 10, 10);
       ctx.strokeStyle = GOLD_SOFT;
     }
-    ctx.lineWidth = 1.2; ctx.strokeRect(i < found ? -7 : -6.5, i < found ? -7 : -6.5,
-                                         i < found ? 14 : 13, i < found ? 14 : 13);
+    ctx.lineWidth = 1.2; ctx.strokeRect(i < found ? -5.5 : -5, i < found ? -5.5 : -5,
+                                         i < found ? 11 : 10, i < found ? 11 : 10);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
